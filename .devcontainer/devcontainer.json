@@ -4,11 +4,13 @@
   "service": "app",
   "workspaceFolder": "/sazam",
   "shutdownAction": "stopCompose",
-  "forwardPorts": [
-    8000
-  ],
+  "forwardPorts": [8000],
+  "postCreateCommand": "uv sync --locked",
   "customizations": {
     "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python"
+      },
       "extensions": [
         "ms-python.python",
         "ms-python.vscode-pylance",

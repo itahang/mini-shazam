@@ -10,3 +10,9 @@ wheels/
 .venv/
 .config/
 pg_service.conf/
+.ruff_cache/
+
+# Speial files
+.git
+
+# Songs Folder

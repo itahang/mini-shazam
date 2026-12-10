@@ -1,34 +1,33 @@
 services:
   app:
     build: .
+    depends_on:
+      post-db:
+        condition: service_healthy
     volumes:
       - .:/sazam
-      - /sazam/.venv
-      # - ./config/pg_service.conf:/etc/postgresql/pg_service.conf:ro
-      # - ./config/.my_pgpass:/etc/postgresql/.my_pgpass:ro
       - ./config/pg_service.conf:/etc/postgresql/pg_service.conf:ro
       - ./config/.my_pgpass:/etc/postgresql/.my_pgpass:ro
-      - uv-python:/root/.local/share/uv/python
       - uv-cache:/root/.cache/uv
     ports:
       - 8000:8000
     environment:
-      PGSERVICEFILE: /etc/postgresql/pg_service.conf    
-      UV_LINK_MODE: copy
+      PGSERVICEFILE: /etc/postgresql/pg_service.conf
+      PGPASSFILE: /etc/postgresql/.my_pgpass
   post-db:
     image: postgres:18
     env_file:
       - .env
+
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 5s
       timeout: 5s
       retries: 5
     ports:
-      - 5432:5432 
+      - 5432:5432
 volumes:
   pgdata:
-  uv-python:
   uv-cache:
