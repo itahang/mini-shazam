@@ -11,8 +11,10 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
 
 WORKDIR /sazam
 COPY pyproject.toml uv.lock .python-version ./
+ARG UV_EXTRAS=""
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-install-project
+    uv sync --locked --no-install-project ${UV_EXTRAS}
+
 
 COPY . .
 
