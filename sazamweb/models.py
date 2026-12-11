@@ -41,7 +41,7 @@ class SongSchema(BaseModel):
 
 class Song(models.Model):
     song_id = models.BigAutoField(primary_key=True)
-    artist_id = models.ForeignKey(Artist, on_delete=models.CASCADE)
+    artist = models.ForeignKey(Artist, on_delete=models.CASCADE)
     title = models.CharField(max_length=200, blank=False)
     albumname = models.CharField(max_length=200, blank=True)
     duration = models.FloatField(null=False)
