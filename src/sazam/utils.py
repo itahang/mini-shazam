@@ -19,12 +19,12 @@ NPERSEG = 1024
 N_TARGETS = 5
 MAX_DT = 16384
 
-MAX_BIN = BANDS[-1][1] - 1                 
-BIN_BITS = MAX_BIN.bit_length()            
-DT_BITS = (MAX_DT - 1).bit_length()        
+MAX_BIN = BANDS[-1][1] - 1
+BIN_BITS = MAX_BIN.bit_length()
+DT_BITS = (MAX_DT - 1).bit_length()
 
-T_SHIFT = DT_BITS                          
-A_SHIFT = DT_BITS + BIN_BITS               
+T_SHIFT = DT_BITS
+A_SHIFT = DT_BITS + BIN_BITS
 HASH_BITS = DT_BITS + 2 * BIN_BITS
 
 
@@ -38,7 +38,12 @@ class SongFile(BaseModel):
     sr: int
 
 
-AUDIO_EXTS = {".wav", ".flac", ".ogg", ".mp3"}
+AUDIO_EXTS = {
+    ".wav",
+    ".flac",
+    ".ogg",
+    ".mp3",
+}
 
 
 def down_sample(audio: np.ndarray, sr: int, target_sr=TARGET_SR):
@@ -108,7 +113,7 @@ def hash_all(pre_hash: jax.Array):
     return jax.vmap(hash_it)(segments)
 
 
-def hash_it(segment: jax.Array) -> tuple[jax.Array, jax.Array,jax.Array]:
+def hash_it(segment: jax.Array) -> tuple[jax.Array, jax.Array, jax.Array]:
     anchor = segment[0]
     target = segment[1:]
 
@@ -118,10 +123,10 @@ def hash_it(segment: jax.Array) -> tuple[jax.Array, jax.Array,jax.Array]:
 
     h = (a_bin << A_SHIFT) | (t_bin << T_SHIFT) | dt
     valid = (dt > 0) & (dt < MAX_DT)
-    return h,valid, a_frame
+    return h, valid, a_frame
 
 
-def fingerprint(mono,sr_down, alpha=1.0)->tuple[np.ndarray,np.ndarray]:
+def fingerprint(mono, sr_down, alpha=1.0) -> tuple[np.ndarray, np.ndarray]:
     """Audio file -> list of (hash, anchor_frame)."""
 
     _, _, Zxx = signal.stft(mono, fs=sr_down, nperseg=NPERSEG, noverlap=0)
@@ -137,8 +142,22 @@ def fingerprint(mono,sr_down, alpha=1.0)->tuple[np.ndarray,np.ndarray]:
 
     return hashes, frames
 
-async def fingerprint_song(path: str, sem: asyncio.Semaphore):
-    """path,semaphore -> list of (hash, anchor_frame)."""
+
+# async def fingerprint_song(path: str, sem: asyncio.Semaphore)->tuple[SongFile,np.ndarray,np.ndarray]:
+#     """path,semaphore -> list of (hash, anchor_frame)."""
+#     async with sem:
+#         song = await asyncio.to_thread(_load, path)
+#         hashes,frames= await asyncio.to_thread(fingerprint, song.data, song.sr)
+#         print(f"{path} completed")
+#         return song,hashes,frames
+
+
+async def fingerprint_song(path, sem) -> tuple[SongFile, np.ndarray, np.ndarray] | None:
     async with sem:
-        song = await asyncio.to_thread(_load, path)                         
-        return await asyncio.to_thread(fingerprint, song.data, song.sr)  
+        try:
+            song = await asyncio.to_thread(_load, path)
+            hashes, frames = await asyncio.to_thread(fingerprint, song.data, song.sr)
+            return song, hashes, frames
+        except Exception as e:
+            print(f"FAILED {path}: {e}")
+            return None

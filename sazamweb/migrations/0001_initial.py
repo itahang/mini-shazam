@@ -5,37 +5,57 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
-            name='Artist',
+            name="Artist",
             fields=[
-                ('artist_id', models.BigAutoField(primary_key=True, serialize=False)),
-                ('name', models.CharField(max_length=100)),
+                ("artist_id", models.BigAutoField(primary_key=True, serialize=False)),
+                ("name", models.CharField(max_length=100)),
             ],
         ),
         migrations.CreateModel(
-            name='Song',
+            name="Song",
             fields=[
-                ('song_id', models.BigAutoField(primary_key=True, serialize=False)),
-                ('title', models.CharField(max_length=200)),
-                ('albumname', models.CharField(blank=True, max_length=200)),
-                ('duration', models.FloatField()),
-                ('artist_id', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='sazamweb.artist')),
+                ("song_id", models.BigAutoField(primary_key=True, serialize=False)),
+                ("title", models.CharField(max_length=200)),
+                ("albumname", models.CharField(blank=True, max_length=200)),
+                ("duration", models.FloatField()),
+                (
+                    "artist_id",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to="sazamweb.artist",
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
-            name='Fingerprint',
+            name="Fingerprint",
             fields=[
-                ('pk', models.CompositePrimaryKey('fprints', 'song', 'anchor_frame', blank=True, editable=False, primary_key=True, serialize=False)),
-                ('fprints', models.BigIntegerField()),
-                ('anchor_frame', models.BigIntegerField()),
-                ('song', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='sazamweb.song')),
+                (
+                    "pk",
+                    models.CompositePrimaryKey(
+                        "fprints",
+                        "song",
+                        "anchor_frame",
+                        blank=True,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                ("fprints", models.BigIntegerField()),
+                ("anchor_frame", models.BigIntegerField()),
+                (
+                    "song",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="sazamweb.song"
+                    ),
+                ),
             ],
         ),
     ]
