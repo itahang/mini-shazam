@@ -3,19 +3,16 @@ import asyncio
 from django.core.management.base import BaseCommand
 
 from sazam import utils
+from sazamweb.models import *
 
 folder_path = "/sazam/songs"
 async def main():
     files = utils.get_files(folder_path)
     sem = asyncio.Semaphore(8)
-    songs = await asyncio.gather(*(utils.open_song(f,sem) for f in files))
+    results = await asyncio.gather(*(utils.fingerprint_song(f, sem) for f in files))
+    return dict(zip(files, results)) 
     
-    for song in songs:
-        print(song.model_dump_json())
-
-
-# if __name__ == "__main__":
-#     asyncio.run(main())
+    
 
 class Command(BaseCommand):
     def handle(self, *args, **options):
