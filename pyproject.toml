@@ -15,6 +15,7 @@ dependencies = [
     "scipy>=1.18.1",
     "soundfile>=0.14.0",
     "tinytag>=2.3.2",
+    "ipykernel>=7.4.0",
 ]
 
 [project.scripts]
