@@ -14,8 +14,9 @@ from tinytag import TinyTag
 BANDS = [(0, 10), (10, 20), (20, 40), (40, 80), (80, 160), (160, 512)]
 TARGET_SR = 11025
 NPERSEG = 1024
-N_TARGETS = 5
+N_TARGETS = 10
 MAX_DT = 16384
+HOP = 512
 
 MAX_BIN = BANDS[-1][1] - 1
 BIN_BITS = MAX_BIN.bit_length()
@@ -24,6 +25,8 @@ DT_BITS = (MAX_DT - 1).bit_length()
 T_SHIFT = DT_BITS
 A_SHIFT = DT_BITS + BIN_BITS
 HASH_BITS = DT_BITS + 2 * BIN_BITS
+
+ALPHA = 0.8
 
 
 class SongFile(BaseModel):
@@ -34,6 +37,8 @@ class SongFile(BaseModel):
     duration: float | None
     data: jax.Array = Field(exclude=True)
     sr: int
+    cover: bytes | None = Field(default=None, exclude=True)
+    cover_mime: str = ""
 
 
 AUDIO_EXTS = {
@@ -63,7 +68,8 @@ def _load(path: str) -> SongFile:
     data, sr = soundfile.read(path, dtype="float32")
     if data.ndim > 1:
         data = data.mean(axis=1)
-    tag = TinyTag.get(path)
+    tag = TinyTag.get(path, image=True)
+    image = tag.images.any
     return SongFile(
         artist=tag.artist,
         title=tag.title,
@@ -71,6 +77,8 @@ def _load(path: str) -> SongFile:
         duration=tag.duration,
         data=jnp.asarray(down_sample(data, sr)),
         sr=TARGET_SR,
+        cover=image.data if image else None,
+        cover_mime=(image.mime_type or "") if image else "",
     )
 
 
@@ -95,7 +103,7 @@ def _band_peaks(mag: jax.Array, alpha: float) -> tuple[jax.Array, jax.Array]:
     return win_bins, keep
 
 
-def get_peaks(mag: jax.Array, alpha=1.0):
+def get_peaks(mag: jax.Array, alpha=ALPHA):
     """Returns (frames, bins) of the surviving peaks, sorted by frame."""
     win_bins, keep = _band_peaks(mag, alpha)
     t_idx, band_idx = jnp.nonzero(keep)
@@ -124,10 +132,10 @@ def hash_it(segment: jax.Array) -> tuple[jax.Array, jax.Array, jax.Array]:
     return h, valid, a_frame
 
 
-def fingerprint(mono, sr_down, alpha=1.0) -> tuple[np.ndarray, np.ndarray]:
+def fingerprint(mono, sr_down, alpha=ALPHA) -> tuple[np.ndarray, np.ndarray]:
     """Audio file -> list of (hash, anchor_frame)."""
 
-    _, _, Zxx = signal.stft(mono, fs=sr_down, nperseg=NPERSEG, noverlap=0)
+    _, _, Zxx = signal.stft(mono, fs=sr_down, nperseg=NPERSEG, noverlap=NPERSEG - HOP)
     mag = np.abs(Zxx)
 
     t_idx, bins = get_peaks(mag, alpha)

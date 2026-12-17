@@ -1,6 +1,8 @@
 {
   "name": "sazam-gpu",
   "dockerComposeFile": ["../compose.yaml", "../compose.gpu.yaml"],
+  // "dockerComposeFile": ["../compose.yaml"],
+
   "service": "app",
   "workspaceFolder": "/sazam",
   "shutdownAction": "stopCompose",

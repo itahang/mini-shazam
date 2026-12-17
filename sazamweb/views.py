@@ -9,8 +9,8 @@ from sazam.utils import TARGET_SR
 from .compare import identify, load_clip
 
 MIN_SCORE = 10
-MAX_BYTES = 10 * 1024 * 1024
-MAX_SECONDS = 15
+MAX_BYTES = 1024 * 1024 * 1024
+MAX_SECONDS = 30
 
 
 def recognize_page(request):
@@ -31,5 +31,5 @@ def api_recognize(request):
     except Exception:
         return JsonResponse({"error": "Could not decode that audio."}, status=400)
 
-    matches = [m for m in identify(clip, TARGET_SR) if m["score"] >= MIN_SCORE]
+    matches = [m for m in identify(clip, TARGET_SR, 5) if m["score"] >= MIN_SCORE]
     return JsonResponse({"matches": matches})

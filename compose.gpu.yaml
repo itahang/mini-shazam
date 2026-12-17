@@ -3,10 +3,12 @@ services:
     build:
       args:
         UV_EXTRAS: "--extra gpu"
+    environment:
+      XLA_PYTHON_CLIENT_PREALLOCATE: "false"
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
               count: all
-              capabilities: [gpu]
+              capabilities: [gpu] 

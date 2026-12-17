@@ -1,42 +1,191 @@
-<h1>Mini-Shazam</h1>
-{% csrf_token %}
-<input type="file" id="file" accept="audio/*">
-<button id="rec">Record 15 s</button>
-<pre id="out"></pre>
+<!DOCTYPE html>
+<html lang="en">
 
-<script>
-    const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
-    const out = document.getElementById("out");
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini-Shazam</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: monospace;
+        }
 
-    async function send(blob, name) {
-        out.textContent = "Listening...";
-        const fd = new FormData();
-        fd.append("clip", blob, name);
-        const r = await fetch("/api/recognize/", {
-            method: "POST", body: fd, headers: { "X-CSRFToken": csrf },
-        });
-        const j = await r.json();
-        if (j.error) { out.textContent = j.error; return; }
-        out.textContent = j.matches.length
-            ? j.matches.map(m => `${m.title} - ${m.artist} (score ${m.score})`).join("\n")
-            : "No match found.";
-    }
+        body {
+            font-family: monospace;
+            background: whitesmoke;
+            color: #222;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
 
-    document.getElementById("file").onchange = e =>
-        send(e.target.files[0], e.target.files[0].name);
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
 
-    document.getElementById("rec").onclick = async () => {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-        });
-        const mr = new MediaRecorder(stream), chunks = [];
-        mr.ondataavailable = e => chunks.push(e.data);
-        mr.onstop = () => {
-            stream.getTracks().forEach(t => t.stop());
-            send(new Blob(chunks, { type: mr.mimeType }), "recording");
+        .inp {
+            font: inherit;
+            background: lemonchiffon;
+            border: none;
+            border-radius: 100px;
+            padding: 20px;
+            cursor: pointer;
+
+        }
+
+        .inp:disabled,
+        .inp:has(:disabled) {
+            opacity: .5;
+            cursor: wait;
+        }
+
+        .inp:hover {
+            background: #fff3a8;
+        }
+
+        .inp:focus-within {
+            outline: 2px solid #222;
+        }
+
+        /* hidden on screen, still reachable by keyboard */
+        .hidden-file {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+        }
+
+        .match {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.5rem;
+            background: wheat;
+            border-radius: 20px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+            overflow-wrap: anywhere;
+        }
+
+        .match img {
+            width: 180px;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 12px;
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 500px) {
+            .match {
+                flex-direction: column-reverse;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Mini-Shazam</h1>
+    {% csrf_token %}
+
+    <div class="controls">
+        <label class="inp">
+            Upload audio
+            <input class="hidden-file" type="file" id="file" accept="audio/*">
+        </label>
+        <button class="inp" type="button" id="rec">Record 10 s</button>
+    </div>
+
+    <p id="status" role="status"></p>
+    <div id="out"></div>
+
+    <script>
+        const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+        const out = document.getElementById("out");
+        const statusEl = document.getElementById("status");
+        const fileInput = document.getElementById("file");
+        const recBtn = document.getElementById("rec");
+
+        function setBusy(busy) {
+            fileInput.disabled = recBtn.disabled = busy;
+        }
+
+        // Song tags come from files, so escape them before putting them in HTML
+        function esc(value) {
+            const div = document.createElement("div");
+            div.textContent = value ?? "Unknown";
+            return div.innerHTML.replaceAll('"', "&quot;");
+        }
+
+        function card(m) {
+            const image = m.album_image
+                ? `<img src="${esc(m.album_image)}" alt="Album cover">`
+                : "";
+            return `<div class="match">
+                <div>
+                    <div>Title: ${esc(m.title)}</div>
+                    <div>Artist: ${esc(m.artist)}</div>
+                    <div>Album: ${esc(m.album_name)}</div>
+                    <div>Starts at: ${esc(m.clip_starts_at_s)} s</div>
+                    <div>Score: ${esc(m.score)}</div>
+                </div>
+                ${image}
+            </div>`;
+        }
+
+        async function send(blob, name) {
+            setBusy(true);
+            out.innerHTML = "";
+            statusEl.textContent = "Identifying...";
+            try {
+                const fd = new FormData();
+                fd.append("clip", blob, name);
+                const r = await fetch("/api/recognize/", {
+                    method: "POST", body: fd, headers: { "X-CSRFToken": csrf },
+                });
+                const j = await r.json();
+                if (!r.ok || j.error) throw new Error(j.error || `Server error ${r.status}`);
+
+                statusEl.textContent = j.matches.length ? "" : "No match found.";
+                out.innerHTML = j.matches.map(card).join("");
+            } catch (err) {
+                statusEl.textContent = `Could not identify the clip: ${err.message}`;
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        fileInput.onchange = () => {
+            const file = fileInput.files[0];
+            if (file) send(file, file.name);
+            fileInput.value = "";  // lets you pick the same file again
         };
-        out.textContent = "Recording...";
-        mr.start();
-        setTimeout(() => mr.stop(), 15000);
-    };
-</script>
+
+        recBtn.onclick = async () => {
+            setBusy(true);
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+                });
+                const mr = new MediaRecorder(stream), chunks = [];
+                mr.ondataavailable = e => chunks.push(e.data);
+                mr.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    send(new Blob(chunks, { type: mr.mimeType }), "recording");
+                };
+                out.innerHTML = "";
+                statusEl.textContent = "Recording...";
+                mr.start();
+                setTimeout(() => mr.stop(), 10000);
+            } catch (err) {
+                statusEl.textContent = `Could not record: ${err.message}`;
+                setBusy(false);
+            }
+        };
+    </script>
+</body>
+
+</html>

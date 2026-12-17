@@ -1,16 +1,16 @@
+import base64
 import io
-import subprocess
 from collections import Counter, defaultdict
 
 import numpy as np
 import soundfile
 
-from sazam.utils import NPERSEG, TARGET_SR, _load, down_sample, fingerprint
+from sazam.utils import HOP, TARGET_SR, _load, down_sample, fingerprint
 from sazamweb.models import Fingerprint, Song
 
 
 def load_clip(raw: bytes) -> np.ndarray | None:
-    try: 
+    try:
         data, sr = soundfile.read(io.BytesIO(raw), dtype="float32")
         if data.ndim > 1:
             data = data.mean(axis=1)
@@ -48,18 +48,32 @@ def identify(clip, sr, top=3):
         scored.append((score, song_id, off))
     scored.sort(reverse=True)
 
-    songs = Song.objects.select_related("artist").in_bulk(
+    songs = Song.objects.select_related("artist", "album").in_bulk(
         [s for _, s, _ in scored[:top]]
     )
-    return [
-        {
-            "title": songs[sid].title,
-            "artist": songs[sid].artist.name,
-            "score": score,
-            "clip_starts_at_s": round(off * NPERSEG / TARGET_SR, 1),
-        }
-        for score, sid, off in scored[:top]
-    ]
+
+    results = []
+    for score, sid, off in scored[:top]:
+        song = songs[sid]
+        album = song.album
+
+        image = None
+        if album and album.cover:
+            encoded = base64.b64encode(album.cover).decode("ascii")
+            image = f"data:{album.cover_mime or 'image/jpeg'};base64,{encoded}"
+
+        results.append(
+            {
+                "title": song.title,
+                "artist": song.artist.name,
+                "album_name": album.name if album else None,
+                "album_image": image,
+                "score": score,
+                "clip_starts_at_s": round(off * HOP / TARGET_SR, 1),
+            }
+        )
+
+    return results
 
 
 if __name__ == "__main__":

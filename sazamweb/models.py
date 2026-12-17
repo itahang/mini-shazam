@@ -22,10 +22,42 @@ class Artist(models.Model):
         return Artist.objects.get_or_create(name=artist.name)
 
 
+class AlbumCreate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    artist_id: int
+    cover: bytes | None = None
+    cover_mime: str = ""
+
+
+class Album(models.Model):
+    album_id = models.BigAutoField(primary_key=True)
+    name = models.CharField(max_length=100, blank=False)
+    cover = models.BinaryField(null=True, blank=True)
+    cover_mime = models.CharField(max_length=50, blank=True)
+    artist = models.ForeignKey(Artist, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["artist", "name"], name="unique_album_per_artist"
+            )
+        ]
+
+    @staticmethod
+    def create(data: AlbumCreate):
+        return Album.objects.get_or_create(
+            artist_id=data.artist_id,
+            name=data.name,
+            defaults={"cover": data.cover, "cover_mime": data.cover_mime},
+        )
+
+
 class SongCreate(BaseModel):
     artist_id: int
+    album_id: int | None = None
     title: str
-    albumname: str = ""
     duration: float
 
 
@@ -34,27 +66,24 @@ class SongSchema(BaseModel):
 
     song_id: int
     artist_id: int
+    album_id: int | None
     title: str
-    albumname: str
     duration: float
 
 
 class Song(models.Model):
     song_id = models.BigAutoField(primary_key=True)
     artist = models.ForeignKey(Artist, on_delete=models.CASCADE)
-    title = models.CharField(max_length=200, blank=False)
-    albumname = models.CharField(max_length=200, blank=True)
-    duration = models.FloatField(null=False)
+    album = models.ForeignKey(Album, on_delete=models.SET_NULL, null=True, blank=True)
+    title = models.CharField(max_length=200)
+    duration = models.FloatField()
 
     @staticmethod
     def create(data: SongCreate):
         return Song.objects.get_or_create(
             artist_id=data.artist_id,
             title=data.title,
-            defaults={
-                "albumname": data.albumname,
-                "duration": data.duration,
-            },
+            defaults={"album_id": data.album_id, "duration": data.duration},
         )
 
 

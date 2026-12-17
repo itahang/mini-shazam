@@ -1,5 +1,6 @@
 import asyncio
 import time
+from typing import Any
 
 import jax.numpy as jnp
 from asgiref.sync import sync_to_async
@@ -10,22 +11,40 @@ from tqdm.asyncio import tqdm
 from sazam.utils import *
 from sazamweb.models import *
 
-folder_path = "/sazam/songs"
+folder_path = "/sazam/songs/"
 
 
 @transaction.atomic
-def _populate_db(songF: dict[str, str], hashes: np.ndarray, frames: np.ndarray):
-
+def _populate_db(songF: dict[str, Any], hashes: np.ndarray, frames: np.ndarray):
     artist, _ = Artist.create(ArtistCreate(name=songF["artist"]))
+
+    album = None
+    if songF["album"]:
+        album, _ = Album.create(
+            AlbumCreate(
+                name=songF["album"],
+                artist_id=artist.artist_id,
+                cover=songF.get("cover"),
+                cover_mime=songF.get("cover_mime") or "",
+            )
+        )
+        if not album.cover and songF.get("cover"):
+            album.cover = songF["cover"]
+            album.cover_mime = songF.get("cover_mime") or ""
+            album.save(update_fields=["cover", "cover_mime"])
+
     song, song_created = Song.create(
         SongCreate(
             artist_id=artist.artist_id,
+            album_id=album.album_id if album else None,
             title=songF["title"],
-            albumname=songF["album"],
             duration=float(songF["duration"]),
         )
     )
     if not song_created:
+        if album and not song.album_id:  # pyright: ignore[reportAttributeAccessIssue]
+            song.album = album
+            song.save(update_fields=["album"])
         return
 
     for start in range(0, len(hashes), 1000):
@@ -56,7 +75,6 @@ def populate_db(
         return False
 
 
-
 async def worker(paths: asyncio.Queue, out: asyncio.Queue, sem, bar):
     while True:
         try:
@@ -66,16 +84,20 @@ async def worker(paths: asyncio.Queue, out: asyncio.Queue, sem, bar):
         result = await fingerprint_song(path, sem)
         bar.update(1)
         if result is not None:
-            await out.put(result)  
+            await out.put(result)
 
 
 async def writer(out: asyncio.Queue) -> int:
-    
+
     done = 0
     while (item := await out.get()) is not None:
         song, hashes, frames = item
+        songF = song.model_dump()
+        songF["artist"] = songF["artist"] or "Unknown"
+        songF["title"] = songF["title"] or "Unknown"
+        songF["cover"] = song.cover
         ok = await sync_to_async(populate_db, thread_sensitive=True)(
-            song.model_dump(), hashes, frames
+            songF, hashes, frames
         )
         done += ok
     return done
