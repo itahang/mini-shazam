@@ -1,5 +1,3 @@
-## The Processing step is in numpy
-
 import asyncio
 from math import gcd
 from pathlib import Path
