@@ -38,7 +38,7 @@ docker compose -f compose.yaml -f compose.gpu.yaml up
 Put your audio files (`.mp3`, `.wav`, `.flac` or `.ogg`) in the `songs/` folder. Then, with the app running, open another terminal and index them:
 
 ```bash
-docker compose exec web uv run manage.py populate
+docker compose exec app uv run manage.py populate
 ```
 
 ## Usage
