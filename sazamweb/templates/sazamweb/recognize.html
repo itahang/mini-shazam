@@ -1,0 +1,42 @@
+<h1>Mini-Shazam</h1>
+{% csrf_token %}
+<input type="file" id="file" accept="audio/*">
+<button id="rec">Record 15 s</button>
+<pre id="out"></pre>
+
+<script>
+    const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+    const out = document.getElementById("out");
+
+    async function send(blob, name) {
+        out.textContent = "Listening...";
+        const fd = new FormData();
+        fd.append("clip", blob, name);
+        const r = await fetch("/api/recognize/", {
+            method: "POST", body: fd, headers: { "X-CSRFToken": csrf },
+        });
+        const j = await r.json();
+        if (j.error) { out.textContent = j.error; return; }
+        out.textContent = j.matches.length
+            ? j.matches.map(m => `${m.title} - ${m.artist} (score ${m.score})`).join("\n")
+            : "No match found.";
+    }
+
+    document.getElementById("file").onchange = e =>
+        send(e.target.files[0], e.target.files[0].name);
+
+    document.getElementById("rec").onclick = async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        });
+        const mr = new MediaRecorder(stream), chunks = [];
+        mr.ondataavailable = e => chunks.push(e.data);
+        mr.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            send(new Blob(chunks, { type: mr.mimeType }), "recording");
+        };
+        out.textContent = "Recording...";
+        mr.start();
+        setTimeout(() => mr.stop(), 15000);
+    };
+</script>
