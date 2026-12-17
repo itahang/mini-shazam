@@ -10,8 +10,10 @@ from tqdm.asyncio import tqdm
 
 from sazam.utils import *
 from sazamweb.models import *
+from pathlib import Path
 
-folder_path = "/sazam/songs/"
+
+folder_path = Path("songs")
 
 
 @transaction.atomic
@@ -105,7 +107,7 @@ async def writer(out: asyncio.Queue) -> int:
 
 async def main():
     jnp.asarray(0).block_until_ready()
-    files = get_files(folder_path)
+    files = get_files(str(folder_path))
     sem = asyncio.Semaphore(8)
 
     paths: asyncio.Queue = asyncio.Queue()
