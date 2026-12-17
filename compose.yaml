@@ -14,6 +14,7 @@ services:
     environment:
       PGSERVICEFILE: /etc/postgresql/pg_service.conf
       PGPASSFILE: /etc/postgresql/.my_pgpass
+      XLA_PYTHON_CLIENT_PREALLOCATE: "false"
   post-db:
     image: postgres:18
     env_file:
