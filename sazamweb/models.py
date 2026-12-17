@@ -15,11 +15,11 @@ class ArtistSchema(BaseModel):
 
 class Artist(models.Model):
     artist_id = models.BigAutoField(primary_key=True)
-    name = models.CharField(max_length=100, blank=False)
+    name = models.CharField(max_length=100, blank=False, unique=True)
 
     @staticmethod
     def create(artist: ArtistCreate):
-        return Artist.objects.create(name=artist.name)
+        return Artist.objects.get_or_create(name=artist.name)
 
 
 class SongCreate(BaseModel):
@@ -48,11 +48,13 @@ class Song(models.Model):
 
     @staticmethod
     def create(data: SongCreate):
-        return Song.objects.create(
+        return Song.objects.get_or_create(
             artist_id=data.artist_id,
             title=data.title,
-            albumname=data.albumname,
-            duration=data.duration,
+            defaults={
+                "albumname": data.albumname,
+                "duration": data.duration,
+            },
         )
 
 
@@ -69,12 +71,12 @@ class FingerprintSchema(FingerprintCreate):
 class Fingerprint(models.Model):
     pk = models.CompositePrimaryKey("fprints", "song", "anchor_frame")
 
-    fprints = models.BigIntegerField(null=False)
+    fprints = models.BigIntegerField(null=False, db_index=True)
     song = models.ForeignKey(Song, on_delete=models.CASCADE, null=False)
     anchor_frame = models.BigIntegerField(null=False)
 
     @staticmethod
     def create(data: FingerprintCreate):
-        return Fingerprint.objects.create(
+        return Fingerprint.objects.get_or_create(
             fprints=data.fprints, song_id=data.song_id, anchor_frame=data.anchor_frame
         )
